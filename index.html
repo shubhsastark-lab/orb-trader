@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0f1e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ORB Trader">
+<meta name="description" content="Nifty ORB Trading Platform — AlgoTest × Shoonya">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>ORB Trader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg:       #0a0f1e;
+  --bg2:      #111827;
+  --bg3:      #1a2235;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.12);
+  --text:     #e8eaf0;
+  --muted:    #6b7a99;
+  --accent:   #4f8ef7;
+  --accent2:  #00e5a0;
+  --red:      #ff4d6a;
+  --green:    #00e5a0;
+  --amber:    #ffb547;
+  --mono:     'Space Mono', monospace;
+  --sans:     'DM Sans', sans-serif;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+/* ── Layout ── */
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.header {
+  padding: 14px 16px 10px;
+  background: var(--bg);
+  border-bottom: 0.5px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.header-title { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+.header-sub { font-size: 10px; color: var(--muted); margin-top: 1px; font-family: var(--mono); }
+.live-pill { display: flex; align-items: center; gap: 5px; background: rgba(0,229,160,0.1); border: 0.5px solid rgba(0,229,160,0.3); border-radius: 20px; padding: 4px 10px; font-size: 10px; font-family: var(--mono); color: var(--green); }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.scroll-area { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(74px + var(--safe-bottom)); }
+
+/* ── Bottom Nav ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--bg2);
+  border-top: 0.5px solid var(--border);
+  display: flex;
+  padding-bottom: var(--safe-bottom);
+  z-index: 100;
+}
+.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 0; gap: 3px; cursor: pointer; border: none; background: none; color: var(--muted); transition: color .2s; }
+.nav-item.active { color: var(--accent); }
+.nav-item svg { width: 20px; height: 20px; stroke-width: 1.5; }
+.nav-label { font-size: 9px; font-family: var(--mono); letter-spacing: .3px; text-transform: uppercase; }
+
+/* ── Sections ── */
+.tab { display: none; flex-direction: column; gap: 12px; }
+.tab.active { display: flex; }
+
+/* ── Cards ── */
+.card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: 14px; padding: 14px; }
+.card-title { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+
+/* ── Metrics grid ── */
+.metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.metric-card { background: var(--bg3); border-radius: 12px; padding: 12px; border: 0.5px solid var(--border); }
+.metric-label { font-size: 9px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; }
+.metric-value { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.metric-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.green { color: var(--green); }
+.red { color: var(--red); }
+.blue { color: var(--accent); }
+.amber { color: var(--amber); }
+
+/* ── Chart ── */
+.chart-wrap { position: relative; width: 100%; }
+
+/* ── Kill Switch ── */
+.ks-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 0.5px solid var(--border); font-size: 12px; }
+.ks-row:last-child { border-bottom: none; }
+.ks-ok { color: var(--green); font-family: var(--mono); font-size: 11px; display: flex; align-items: center; gap: 4px; }
+.ks-warn { color: var(--red); font-family: var(--mono); font-size: 11px; display: flex; align-items: center; gap: 4px; }
+.ks-label { color: var(--text); font-size: 12px; }
+
+/* ── Forms ── */
+.form-group { margin-bottom: 10px; }
+.form-label { font-size: 10px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; display: block; }
+input, select {
+  width: 100%; background: var(--bg3); border: 0.5px solid var(--border2);
+  border-radius: 10px; color: var(--text); font-size: 14px; font-family: var(--sans);
+  padding: 11px 13px; outline: none; appearance: none; -webkit-appearance: none;
+}
+input:focus, select:focus { border-color: var(--accent); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 14px; font-weight: 600; font-family: var(--sans); cursor: pointer; margin-top: 4px; letter-spacing: .3px; }
+.btn:active { opacity: .85; transform: scale(.99); }
+.btn-ghost { background: var(--bg3); border: 0.5px solid var(--border2); color: var(--muted); }
+.msg { font-size: 12px; color: var(--green); text-align: center; margin-top: 8px; font-family: var(--mono); min-height: 16px; }
+
+/* ── Trade list ── */
+.trade-item { background: var(--bg3); border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 0.5px solid var(--border); }
+.trade-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.trade-dir { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+.long-badge { background: rgba(0,229,160,0.12); color: var(--green); }
+.short-badge { background: rgba(255,77,106,0.12); color: var(--red); }
+.trade-pnl { font-family: var(--mono); font-size: 15px; font-weight: 700; }
+.trade-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.trade-meta-item { font-size: 10px; color: var(--muted); }
+.trade-meta-val { font-family: var(--mono); font-size: 11px; color: var(--text); }
+
+/* ── Risk gauge ── */
+.gauge-row { margin-bottom: 12px; }
+.gauge-header { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 5px; }
+.gauge-label { color: var(--muted); font-family: var(--mono); font-size: 10px; text-transform: uppercase; }
+.gauge-val { font-family: var(--mono); font-size: 11px; }
+.gauge-track { background: var(--bg3); border-radius: 4px; height: 6px; overflow: hidden; }
+.gauge-fill { height: 6px; border-radius: 4px; transition: width .4s; }
+
+/* ── Position sizer ── */
+.sizer-result { background: var(--bg3); border-radius: 12px; padding: 14px; margin-top: 12px; display: none; }
+.sizer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.sizer-item .si-label { font-size: 9px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; }
+.sizer-item .si-val { font-family: var(--mono); font-size: 19px; font-weight: 700; margin-top: 3px; }
+.vix-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.vix-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.vix-label { font-family: var(--mono); font-size: 12px; color: var(--accent); min-width: 48px; }
+
+/* ── Goal ── */
+.goal-bar-track { background: var(--bg3); border-radius: 8px; height: 16px; overflow: hidden; margin: 10px 0; border: 0.5px solid var(--border); }
+.goal-bar-fill { height: 16px; border-radius: 8px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .6s; }
+.goal-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); font-family: var(--mono); }
+
+/* ── Projection slider ── */
+.proj-row { display: flex; align-items: center; gap: 10px; }
+.proj-row input[type=range] { flex: 1; accent-color: var(--accent2); }
+
+/* ── SIP months ── */
+.sip-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+.sip-cell { background: var(--bg3); border-radius: 8px; padding: 8px 4px; text-align: center; border: 0.5px solid var(--border); }
+.sip-month { font-size: 9px; color: var(--muted); font-family: var(--mono); margin-bottom: 3px; }
+.sip-val { font-size: 10px; font-family: var(--mono); }
+.sip-done { color: var(--green); }
+.sip-pending { color: var(--muted); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 0; }
+
+/* ── Streak ── */
+.streak-row { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.streak-dot { width: 10px; height: 10px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="header-title">ORB Trader</div>
+      <div class="header-sub">AlgoTest × Shoonya · Nifty Futures</div>
+    </div>
+    <div class="live-pill"><span class="live-dot"></span>PAPER</div>
+  </div>
+
+  <!-- Scroll area -->
+  <div class="scroll-area" id="scroll-area">
+
+    <!-- DASHBOARD -->
+    <div class="tab active" id="tab-dash">
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Today P&L</div>
+          <div class="metric-value green" id="m-today">+₹0</div>
+          <div class="metric-sub" id="m-today-pct">0.00%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Total P&L</div>
+          <div class="metric-value green" id="m-total">+₹0</div>
+          <div class="metric-sub" id="m-total-pct">0.00% return</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Win Rate</div>
+          <div class="metric-value blue" id="m-wr">—</div>
+          <div class="metric-sub" id="m-wl">0W 0L</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Avg R:R</div>
+          <div class="metric-value" id="m-rr">—</div>
+          <div class="metric-sub">Target ≥ 1.5</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Equity curve <span id="eq-badge" style="color:var(--accent2);font-size:11px">₹0</span></div>
+        <div class="chart-wrap" style="height:150px">
+          <canvas id="eqChart" role="img" aria-label="Equity curve chart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Daily P&L · last 10 days</div>
+        <div class="chart-wrap" style="height:120px">
+          <canvas id="dlyChart" role="img" aria-label="Daily PnL bar chart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Kill-switch monitor <span id="ks-badge" style="font-size:11px;color:var(--green)">● ALL CLEAR</span></div>
+        <div id="ks-content"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Win/Loss streak</div>
+        <div class="streak-row" id="streak-row">
+          <span style="font-size:11px;color:var(--muted);font-family:var(--mono)">No trades yet</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRADES -->
+    <div class="tab" id="tab-trades">
+      <div class="card">
+        <div class="card-title">Log trade</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" id="t-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Direction</label>
+            <select id="t-dir"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Entry</label>
+            <input type="number" id="t-entry" placeholder="24500" inputmode="decimal">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Exit</label>
+            <input type="number" id="t-exit" placeholder="24580" inputmode="decimal">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Stop Loss</label>
+            <input type="number" id="t-sl" placeholder="24450" inputmode="decimal">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lots</label>
+            <input type="number" id="t-lots" value="1" min="1" max="20" inputmode="numeric">
+          </div>
+        </div>
+        <button class="btn" onclick="addTrade()">+ Add Trade</button>
+        <div class="msg" id="trade-msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Trade log <span id="trade-count" style="color:var(--muted)">0 trades</span></div>
+        <div id="trade-list">
+          <div style="text-align:center;padding:20px 0;color:var(--muted);font-size:12px;font-family:var(--mono)">No trades yet</div>
+        </div>
+        <button class="btn btn-ghost" style="margin-top:8px" onclick="clearTrades()">Clear all trades</button>
+      </div>
+    </div>
+
+    <!-- RISK -->
+    <div class="tab" id="tab-risk">
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Daily used</div>
+          <div class="metric-value amber" id="r-daily">0.00%</div>
+          <div class="metric-sub">Cap: 3.00%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Max DD</div>
+          <div class="metric-value" id="r-dd">0.00%</div>
+          <div class="metric-sub">Cap: 15.0%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Consec. L</div>
+          <div class="metric-value" id="r-cl">0</div>
+          <div class="metric-sub">Cap: 2</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Today trades</div>
+          <div class="metric-value blue" id="r-tt">0</div>
+          <div class="metric-sub">Cap: 3</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Risk gauges</div>
+        <div id="gauges"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Position sizer</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Capital ₹</label>
+            <input type="number" id="ps-cap" value="200000" inputmode="numeric">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Entry</label>
+            <input type="number" id="ps-entry" placeholder="24500" inputmode="decimal">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Stop Loss</label>
+          <input type="number" id="ps-sl" placeholder="24425" inputmode="decimal">
+        </div>
+        <div class="vix-row">
+          <span class="form-label" style="white-space:nowrap">VIX</span>
+          <input type="range" min="10" max="35" value="15" step="0.5" id="ps-vix" oninput="calcSize()">
+          <span class="vix-label" id="ps-vix-val">15.0</span>
+        </div>
+        <button class="btn" onclick="calcSize()">Calculate Lots</button>
+        <div class="sizer-result" id="sizer-result">
+          <div class="sizer-grid">
+            <div class="sizer-item"><div class="si-label">Lots</div><div class="si-val blue" id="si-lots">—</div></div>
+            <div class="sizer-item"><div class="si-label">Qty</div><div class="si-val" id="si-qty">—</div></div>
+            <div class="sizer-item"><div class="si-label">Risk ₹</div><div class="si-val red" id="si-risk">—</div></div>
+            <div class="sizer-item"><div class="si-label">Target pts</div><div class="si-val green" id="si-tgt">—</div></div>
+          </div>
+          <div id="si-vix-warn" style="display:none;margin-top:8px;font-size:11px;color:var(--amber);font-family:var(--mono)">⚠ High VIX — size halved</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOAL -->
+    <div class="tab" id="tab-goal">
+      <div class="card">
+        <div class="card-title">GNFC 1% stake goal</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:4px">Target: ₹55,00,000 · 36 months</div>
+        <div class="goal-bar-track"><div class="goal-bar-fill" id="goal-fill" style="width:3.6%"></div></div>
+        <div class="goal-labels">
+          <span id="goal-cur">₹2,00,000</span>
+          <span id="goal-pct">3.6% done</span>
+          <span>₹55L</span>
+        </div>
+        <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div style="background:var(--bg3);border-radius:10px;padding:10px;border:0.5px solid var(--border)">
+            <div class="metric-label">Remaining</div>
+            <div style="font-family:var(--mono);font-size:15px;font-weight:700;color:var(--accent)" id="goal-rem">₹53,00,000</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:10px;padding:10px;border:0.5px solid var(--border)">
+            <div class="metric-label">Est. months</div>
+            <div style="font-family:var(--mono);font-size:15px;font-weight:700;color:var(--accent2)" id="goal-months">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Growth projection
+          <span style="font-size:10px;color:var(--muted)" id="proj-label">2.5% / mo</span>
+        </div>
+        <div class="proj-row" style="margin-bottom:10px">
+          <span style="font-size:10px;color:var(--muted);font-family:var(--mono);white-space:nowrap">Return</span>
+          <input type="range" min="0.5" max="5" value="2.5" step="0.1" id="proj-ret" oninput="updateProj()">
+        </div>
+        <div class="proj-row" style="margin-bottom:14px">
+          <span style="font-size:10px;color:var(--muted);font-family:var(--mono);white-space:nowrap">SIP ₹</span>
+          <input type="range" min="20000" max="200000" value="80000" step="5000" id="proj-sip" oninput="updateProj()">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--accent2);min-width:50px" id="proj-sip-val">₹80k</span>
+        </div>
+        <div class="chart-wrap" style="height:160px">
+          <canvas id="projChart" role="img" aria-label="Capital growth projection"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Monthly SIP tracker · 2026</div>
+        <div class="sip-grid" id="sip-grid"></div>
+      </div>
+    </div>
+
+  </div><!-- /scroll-area -->
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav" role="navigation" aria-label="Main navigation">
+    <button class="nav-item active" onclick="goTab('dash',this)" aria-label="Dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="nav-label">Dash</span>
+    </button>
+    <button class="nav-item" onclick="goTab('trades',this)" aria-label="Trades">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+      <span class="nav-label">Trades</span>
+    </button>
+    <button class="nav-item" onclick="goTab('risk',this)" aria-label="Risk">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3L4 7v6c0 5 3.5 9.7 8 11 4.5-1.3 8-6 8-11V7l-8-4z"/></svg>
+      <span class="nav-label">Risk</span>
+    </button>
+    <button class="nav-item" onclick="goTab('goal',this)" aria-label="Goal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+      <span class="nav-label">Goal</span>
+    </button>
+  </nav>
+
+</div>
+
+<script>
+const LOT = 25;
+const INIT_CAP = 200000;
+const GOAL = 5500000;
+let capital = INIT_CAP;
+let trades = [];
+let dailyMap = {};
+let eqPts = [INIT_CAP], eqLabels = ['0'];
+let eqChart, dlyChart, projChart;
+
+// ── Storage ───────────────────────────────────────────────
+function save() {
+  try { localStorage.setItem('orb_trades', JSON.stringify(trades)); localStorage.setItem('orb_cap', capital); } catch(e){}
+}
+function load() {
+  try {
+    const t = localStorage.getItem('orb_trades');
+    if(t) { trades = JSON.parse(t); rebuildState(); }
+  } catch(e){}
+}
+
+function rebuildState() {
+  capital = INIT_CAP; dailyMap = {}; eqPts = [INIT_CAP]; eqLabels = ['0'];
+  trades.forEach(tr => {
+    dailyMap[tr.date] = (dailyMap[tr.date]||0) + tr.netPnL;
+    capital += tr.netPnL;
+    eqPts.push(Math.round(capital));
+    eqLabels.push(tr.date.slice(5));
+  });
+}
+
+// ── Navigation ────────────────────────────────────────────
+function goTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  document.getElementById('scroll-area').scrollTop = 0;
+  if(name==='goal') updateProj();
+  if(name==='risk') updateGauges();
+  if(name==='dash') { updateCharts(); updateKS(); updateStreak(); }
+}
+
+// ── Costs ─────────────────────────────────────────────────
+function costs(entry, exit, qty) {
+  return (exit*qty*0.0001) + ((entry+exit)*qty*0.0002) + ((entry+exit)*qty*0.0005);
+}
+
+// ── Add Trade ─────────────────────────────────────────────
+function addTrade() {
+  const date  = document.getElementById('t-date').value;
+  const dir   = document.getElementById('t-dir').value;
+  const entry = parseFloat(document.getElementById('t-entry').value);
+  const exit  = parseFloat(document.getElementById('t-exit').value);
+  const sl    = parseFloat(document.getElementById('t-sl').value);
+  const lots  = parseInt(document.getElementById('t-lots').value)||1;
+  const msg   = document.getElementById('trade-msg');
+
+  if(!date||!entry||!exit||!sl){ msg.textContent='Fill all fields'; msg.style.color='var(--red)'; return; }
+
+  const qty   = lots*LOT;
+  const dm    = dir==='LONG'?1:-1;
+  const gross = dm*(exit-entry)*qty;
+  const c     = costs(entry,exit,qty);
+  const net   = gross-c;
+  const rPts  = Math.abs(entry-sl);
+  const pts   = dm*(exit-entry);
+  const rr    = rPts>0?Math.abs(pts/rPts):0;
+
+  const t = {date,dir,entry,exit,sl,lots,qty,pts,gross,netPnL:net,costs:c,rr,win:net>0};
+  trades.push(t);
+  dailyMap[date] = (dailyMap[date]||0)+net;
+  capital += net;
+  eqPts.push(Math.round(capital));
+  eqLabels.push(date.slice(5));
+
+  save();
+  renderTrades();
+  updateAll();
+  msg.style.color='var(--green)';
+  msg.textContent = (net>=0?'✓ +':'✓ ')+'₹'+Math.round(Math.abs(net)).toLocaleString()+' logged';
+  setTimeout(()=>msg.textContent='',3000);
+}
+
+function clearTrades() {
+  if(!confirm('Clear all trades?')) return;
+  trades=[]; dailyMap={}; capital=INIT_CAP; eqPts=[INIT_CAP]; eqLabels=['0'];
+  localStorage.removeItem('orb_trades');
+  renderTrades(); updateAll();
+}
+
+// ── Render Trades ─────────────────────────────────────────
+function renderTrades() {
+  const el = document.getElementById('trade-list');
+  document.getElementById('trade-count').textContent = trades.length+' trades';
+  if(!trades.length){
+    el.innerHTML='<div style="text-align:center;padding:20px 0;color:var(--muted);font-size:12px;font-family:var(--mono)">No trades yet</div>';
+    return;
+  }
+  el.innerHTML = [...trades].reverse().map(t=>`
+    <div class="trade-item">
+      <div class="trade-top">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="trade-dir ${t.dir==='LONG'?'long-badge':'short-badge'}">${t.dir}</span>
+          <span style="font-size:11px;color:var(--muted);font-family:var(--mono)">${t.date.slice(5)} · ${t.lots}L</span>
+        </div>
+        <span class="trade-pnl ${t.netPnL>=0?'green':'red'}">${t.netPnL>=0?'+':''}₹${Math.round(Math.abs(t.netPnL)).toLocaleString()}</span>
+      </div>
+      <div class="trade-meta">
+        <div class="trade-meta-item">Entry<br><span class="trade-meta-val">${t.entry.toFixed(0)}</span></div>
+        <div class="trade-meta-item">Exit<br><span class="trade-meta-val">${t.exit.toFixed(0)}</span></div>
+        <div class="trade-meta-item">Points<br><span class="trade-meta-val ${t.pts>=0?'green':'red'}">${t.pts>=0?'+':''}${t.pts.toFixed(1)}</span></div>
+        <div class="trade-meta-item">R:R<br><span class="trade-meta-val">${t.rr.toFixed(2)}x</span></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Update All ────────────────────────────────────────────
+function updateAll() {
+  updateMetrics(); updateCharts(); updateKS();
+  updateGoalBar(); updateGauges(); updateStreak();
+}
+
+function updateMetrics() {
+  const totalPnL = capital - INIT_CAP;
+  const today = new Date().toISOString().slice(0,10);
+  const todayPnL = dailyMap[today]||0;
+  const wins = trades.filter(t=>t.win).length;
+  const wr = trades.length ? (wins/trades.length*100).toFixed(1)+'%' : '—';
+  const avgRR = trades.length ? (trades.reduce((a,t)=>a+t.rr,0)/trades.length).toFixed(2)+'x' : '—';
+
+  set('m-today', (todayPnL>=0?'+':'')+'₹'+fmt(Math.abs(todayPnL)), todayPnL>=0?'green':'red');
+  document.getElementById('m-today-pct').textContent = (todayPnL/capital*100).toFixed(2)+'%';
+  set('m-total', (totalPnL>=0?'+':'')+'₹'+fmt(Math.abs(totalPnL)), totalPnL>=0?'green':'red');
+  document.getElementById('m-total-pct').textContent = (totalPnL/INIT_CAP*100).toFixed(2)+'% return';
+  set('m-wr', wr, 'blue');
+  document.getElementById('m-wl').textContent = wins+'W '+(trades.length-wins)+'L';
+  document.getElementById('m-rr').textContent = avgRR;
+
+  const todayTrades = trades.filter(t=>t.date===today).length;
+  document.getElementById('r-tt').textContent = todayTrades;
+  document.getElementById('r-daily').textContent = Math.abs(todayPnL/capital*100).toFixed(2)+'%';
+
+  let peak=INIT_CAP, maxDD=0;
+  eqPts.forEach(v=>{peak=Math.max(peak,v); maxDD=Math.max(maxDD,(peak-v)/INIT_CAP*100);});
+  document.getElementById('r-dd').textContent = maxDD.toFixed(2)+'%';
+
+  let cl=0;
+  for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)cl++;else break;}
+  document.getElementById('r-cl').textContent = cl;
+}
+
+function set(id, val, cls) {
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.className = 'metric-value '+(cls||'');
+}
+
+function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+// ── Charts ────────────────────────────────────────────────
+Chart.defaults.color = '#6b7a99';
+Chart.defaults.font.family = "'Space Mono', monospace";
+Chart.defaults.font.size = 10;
+
+function updateCharts() {
+  if(eqChart) eqChart.destroy();
+  eqChart = new Chart('eqChart',{
+    type:'line',
+    data:{labels:eqLabels, datasets:[{
+      data:eqPts, borderColor:'#4f8ef7', borderWidth:1.5,
+      pointRadius:0, tension:.4, fill:false
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{maxTicksLimit:5,maxRotation:0},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k', maxTicksLimit:4},grid:{color:'rgba(255,255,255,.04)'}}
+      }
+    }
+  });
+  const totalPnL = capital - INIT_CAP;
+  document.getElementById('eq-badge').textContent = (totalPnL>=0?'+':'')+'₹'+fmt(Math.abs(totalPnL));
+
+  const days = Object.keys(dailyMap).sort().slice(-10);
+  const vals = days.map(d=>Math.round(dailyMap[d]));
+  if(dlyChart) dlyChart.destroy();
+  dlyChart = new Chart('dlyChart',{
+    type:'bar',
+    data:{labels:days.map(d=>d.slice(5)), datasets:[{
+      data:vals,
+      backgroundColor:vals.map(v=>v>=0?'rgba(0,229,160,.6)':'rgba(255,77,106,.6)'),
+      borderRadius:3, borderSkipped:false
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{maxRotation:45},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(1)+'k', maxTicksLimit:4},grid:{color:'rgba(255,255,255,.04)'}}
+      }
+    }
+  });
+}
+
+// ── Kill Switch ───────────────────────────────────────────
+function updateKS() {
+  const today = new Date().toISOString().slice(0,10);
+  const todayPnL = dailyMap[today]||0;
+  const todayTrades = trades.filter(t=>t.date===today).length;
+  let cl=0; for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)cl++;else break;}
+
+  const checks = [
+    {l:'Daily loss < 2.5%',  ok: todayPnL >= -(capital*0.025), v: (todayPnL/capital*100).toFixed(2)+'%'},
+    {l:'Consecutive L ≤ 2',  ok: cl<=2,           v: cl+' in row'},
+    {l:'Trades today ≤ 3',   ok: todayTrades<=3,  v: todayTrades+' trades'},
+    {l:'Capital health',     ok: capital>=INIT_CAP*0.85, v:'₹'+fmt(capital)},
+  ];
+  const allOk = checks.every(c=>c.ok);
+  document.getElementById('ks-badge').textContent = allOk?'● ALL CLEAR':'● ACTION NEEDED';
+  document.getElementById('ks-badge').style.color = allOk?'var(--green)':'var(--red)';
+  document.getElementById('ks-content').innerHTML = checks.map(c=>`
+    <div class="ks-row">
+      <span class="ks-label">${c.l}</span>
+      <span class="${c.ok?'ks-ok':'ks-warn'}">${c.ok?'✓':'✗'} ${c.v}</span>
+    </div>`).join('');
+}
+
+// ── Streak ────────────────────────────────────────────────
+function updateStreak() {
+  const el = document.getElementById('streak-row');
+  if(!trades.length){ el.innerHTML='<span style="font-size:11px;color:var(--muted);font-family:var(--mono)">No trades yet</span>'; return; }
+  el.innerHTML = trades.slice(-20).map(t=>`<div class="streak-dot" style="background:${t.win?'var(--green)':'var(--red)'}"></div>`).join('');
+}
+
+// ── Gauges ────────────────────────────────────────────────
+function updateGauges() {
+  const today = new Date().toISOString().slice(0,10);
+  const todayPnL = dailyMap[today]||0;
+  let peak=INIT_CAP, maxDD=0;
+  eqPts.forEach(v=>{peak=Math.max(peak,v); maxDD=Math.max(maxDD,(peak-v)/INIT_CAP*100);});
+  let cl=0; for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)cl++;else break;}
+  const tt = trades.filter(t=>t.date===today).length;
+
+  const gs = [
+    {l:'Daily loss', v:Math.abs(todayPnL/capital*100), max:3, u:'%'},
+    {l:'Max drawdown', v:maxDD, max:15, u:'%'},
+    {l:'Consec losses', v:cl, max:2, u:''},
+    {l:'Trades today', v:tt, max:3, u:''},
+  ];
+  document.getElementById('gauges').innerHTML = gs.map(g=>{
+    const pct = Math.min(100,g.v/g.max*100);
+    const col = pct>=90?'var(--red)':pct>=66?'var(--amber)':'var(--accent)';
+    return `<div class="gauge-row">
+      <div class="gauge-header">
+        <span class="gauge-label">${g.l}</span>
+        <span class="gauge-val" style="color:${col}">${g.v.toFixed(g.u?1:0)}${g.u} / ${g.max}${g.u}</span>
+      </div>
+      <div class="gauge-track"><div class="gauge-fill" style="width:${Math.round(pct)}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Position Sizer ────────────────────────────────────────
+function calcSize() {
+  const cap   = parseFloat(document.getElementById('ps-cap').value)||200000;
+  const entry = parseFloat(document.getElementById('ps-entry').value)||0;
+  const sl    = parseFloat(document.getElementById('ps-sl').value)||0;
+  const vix   = parseFloat(document.getElementById('ps-vix').value)||15;
+  document.getElementById('ps-vix-val').textContent = vix.toFixed(1);
+  if(!entry||!sl) return;
+
+  const riskAmt = cap*0.01;
+  const rPts    = Math.abs(entry-sl);
+  if(!rPts) return;
+
+  let lots = Math.floor(riskAmt/(rPts*LOT));
+  const highVix = vix>20;
+  if(highVix) lots = Math.max(1,Math.floor(lots/2));
+  lots = Math.max(1,Math.min(lots,4));
+
+  document.getElementById('si-lots').textContent = lots;
+  document.getElementById('si-qty').textContent  = lots*LOT;
+  document.getElementById('si-risk').textContent = '₹'+fmt(riskAmt);
+  document.getElementById('si-tgt').textContent  = '+'+(rPts*2).toFixed(1)+' pts';
+  document.getElementById('si-vix-warn').style.display = highVix?'block':'none';
+  document.getElementById('sizer-result').style.display = 'block';
+}
+
+// ── Goal ──────────────────────────────────────────────────
+function updateGoalBar() {
+  const pct = Math.min(100, capital/GOAL*100);
+  document.getElementById('goal-fill').style.width = pct.toFixed(1)+'%';
+  document.getElementById('goal-cur').textContent  = '₹'+fmt(capital);
+  document.getElementById('goal-pct').textContent  = pct.toFixed(1)+'% done';
+  document.getElementById('goal-rem').textContent  = '₹'+fmt(Math.max(0,GOAL-capital));
+}
+
+// ── Projection ────────────────────────────────────────────
+function updateProj() {
+  const ret = parseFloat(document.getElementById('proj-ret').value)||2.5;
+  const sip = parseFloat(document.getElementById('proj-sip').value)||80000;
+  document.getElementById('proj-label').textContent = ret.toFixed(1)+'% / mo';
+  document.getElementById('proj-sip-val').textContent = '₹'+(sip/1000).toFixed(0)+'k';
+
+  let cur=capital, labels=['Now'], vals=[Math.round(cur)], goalM=null;
+  for(let m=1;m<=48;m++){
+    cur = cur*(1+ret/100)+sip;
+    labels.push('M'+m); vals.push(Math.round(cur));
+    if(!goalM&&cur>=GOAL) goalM=m;
+  }
+  document.getElementById('goal-months').textContent = goalM ? goalM+'mo' : '>48mo';
+
+  if(projChart) projChart.destroy();
+  projChart = new Chart('projChart',{
+    type:'line',
+    data:{labels, datasets:[
+      {data:vals, borderColor:'#4f8ef7', borderWidth:1.5, pointRadius:0, tension:.4, fill:false, label:'Capital'},
+      {data:labels.map(()=>GOAL), borderColor:'#ff4d6a', borderWidth:1, borderDash:[5,4], pointRadius:0, label:'Goal'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{maxTicksLimit:7,maxRotation:0},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{callback:v=>'₹'+(v/100000).toFixed(0)+'L', maxTicksLimit:5},grid:{color:'rgba(255,255,255,.04)'}}
+      }
+    }
+  });
+
+  const sipMonths=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const curMo = new Date().getMonth();
+  document.getElementById('sip-grid').innerHTML = sipMonths.map((m,i)=>`
+    <div class="sip-cell">
+      <div class="sip-month">${m}</div>
+      <div class="sip-val ${i<=curMo?'sip-done':'sip-pending'}">${i<=curMo?'✓ ₹'+Math.round(sip/1000)+'k':'—'}</div>
+    </div>`).join('');
+}
+
+// ── Init ──────────────────────────────────────────────────
+document.getElementById('t-date').value = new Date().toISOString().slice(0,10);
+load();
+renderTrades();
+updateAll();
+updateProj();
+
+// Register SW
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
