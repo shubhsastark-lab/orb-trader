@@ -1,0 +1,13 @@
+{
+  "name": "orb-trader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nifty Opening Range Breakout trading dashboard — AlgoTest x Shoonya",
+  "scripts": {
+    "test": "jest --verbose",
+    "test:coverage": "jest --coverage"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}
