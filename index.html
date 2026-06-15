@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="src/trading.js"></script>
 <style>
 :root {
   --bg:       #0a0f1e;
@@ -414,9 +415,7 @@ input:focus, select:focus { border-color: var(--accent); }
 </div>
 
 <script>
-const LOT = 25;
-const INIT_CAP = 200000;
-const GOAL = 5500000;
+const LOT = LOT_SIZE;
 let capital = INIT_CAP;
 let trades = [];
 let dailyMap = {};
@@ -456,10 +455,7 @@ function goTab(name, btn) {
   if(name==='dash') { updateCharts(); updateKS(); updateStreak(); }
 }
 
-// ── Costs ─────────────────────────────────────────────────
-function costs(entry, exit, qty) {
-  return (exit*qty*0.0001) + ((entry+exit)*qty*0.0002) + ((entry+exit)*qty*0.0005);
-}
+// ── Costs (provided by src/trading.js) ────────────────────
 
 // ── Add Trade ─────────────────────────────────────────────
 function addTrade() {
@@ -571,7 +567,7 @@ function set(id, val, cls) {
   el.className = 'metric-value '+(cls||'');
 }
 
-function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+// fmt(n) is provided by src/trading.js
 
 // ── Charts ────────────────────────────────────────────────
 Chart.defaults.color = '#6b7a99';
