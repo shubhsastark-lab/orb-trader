@@ -425,13 +425,32 @@ let eqChart, dlyChart, projChart;
 
 // ── Storage ───────────────────────────────────────────────
 function save() {
-  try { localStorage.setItem('orb_trades', JSON.stringify(trades)); localStorage.setItem('orb_cap', capital); } catch(e){}
+  try {
+    localStorage.setItem('orb_trades', JSON.stringify(trades));
+    localStorage.setItem('orb_cap', capital);
+  } catch(e) {
+    console.error('Failed to save trades to localStorage:', e);
+    showMsg('trade-msg', '⚠ Could not save — storage may be full', 'var(--red)', 5000);
+  }
 }
 function load() {
   try {
-    const t = localStorage.getItem('orb_trades');
-    if(t) { trades = JSON.parse(t); rebuildState(); }
-  } catch(e){}
+    const raw = localStorage.getItem('orb_trades');
+    if(!raw) return;
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) throw new Error('Stored trades is not an array');
+    trades = parsed.filter(t =>
+      t && typeof t.date === 'string' && typeof t.netPnL === 'number' && !isNaN(t.netPnL)
+    );
+    if(trades.length !== parsed.length) {
+      console.warn('Dropped ' + (parsed.length - trades.length) + ' corrupt trade record(s)');
+    }
+    rebuildState();
+  } catch(e) {
+    console.error('Failed to load trades from localStorage:', e);
+    trades = [];
+    showMsg('trade-msg', '⚠ Trade data was corrupt and could not be loaded', 'var(--red)', 6000);
+  }
 }
 
 function rebuildState() {
@@ -471,7 +490,26 @@ function addTrade() {
   const lots  = parseInt(document.getElementById('t-lots').value)||1;
   const msg   = document.getElementById('trade-msg');
 
-  if(!date||!entry||!exit||!sl){ msg.textContent='Fill all fields'; msg.style.color='var(--red)'; return; }
+  if(!date || isNaN(entry) || isNaN(exit) || isNaN(sl) || isNaN(lots)) {
+    msg.textContent = 'Fill all fields with valid numbers';
+    msg.style.color = 'var(--red)';
+    return;
+  }
+  if(entry <= 0 || exit <= 0 || sl <= 0) {
+    msg.textContent = 'Prices must be positive';
+    msg.style.color = 'var(--red)';
+    return;
+  }
+  if(lots < 1 || lots > 20) {
+    msg.textContent = 'Lots must be 1–20';
+    msg.style.color = 'var(--red)';
+    return;
+  }
+  if(entry === sl) {
+    msg.textContent = 'Entry and stop loss cannot be the same';
+    msg.style.color = 'var(--red)';
+    return;
+  }
 
   const qty   = lots*LOT;
   const dm    = dir==='LONG'?1:-1;
@@ -492,15 +530,18 @@ function addTrade() {
   save();
   renderTrades();
   updateAll();
-  msg.style.color='var(--green)';
-  msg.textContent = (net>=0?'✓ +':'✓ ')+'₹'+Math.round(Math.abs(net)).toLocaleString()+' logged';
-  setTimeout(()=>msg.textContent='',3000);
+  showMsg('trade-msg', (net>=0?'✓ +':'✓ ')+'₹'+Math.round(Math.abs(net)).toLocaleString()+' logged', 'var(--green)', 3000);
 }
 
 function clearTrades() {
   if(!confirm('Clear all trades?')) return;
   trades=[]; dailyMap={}; capital=INIT_CAP; eqPts=[INIT_CAP]; eqLabels=['0'];
-  localStorage.removeItem('orb_trades');
+  try {
+    localStorage.removeItem('orb_trades');
+    localStorage.removeItem('orb_cap');
+  } catch(e) {
+    console.error('Failed to clear localStorage:', e);
+  }
   renderTrades(); updateAll();
 }
 
@@ -579,6 +620,10 @@ Chart.defaults.font.family = "'Space Mono', monospace";
 Chart.defaults.font.size = 10;
 
 function updateCharts() {
+  if(typeof Chart === 'undefined') {
+    console.warn('Chart.js not loaded — charts unavailable');
+    return;
+  }
   if(eqChart) eqChart.destroy();
   eqChart = new Chart('eqChart',{
     type:'line',
@@ -725,6 +770,7 @@ function updateProj() {
   }
   document.getElementById('goal-months').textContent = goalM ? goalM+'mo' : '>48mo';
 
+  if(typeof Chart === 'undefined') return;
   if(projChart) projChart.destroy();
   projChart = new Chart('projChart',{
     type:'line',
@@ -750,16 +796,31 @@ function updateProj() {
     </div>`).join('');
 }
 
+// ── Helpers ───────────────────────────────────────────────
+function showMsg(id, text, color, duration) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.textContent = text;
+  el.style.color = color || 'var(--green)';
+  if(duration) setTimeout(() => { if(el.textContent === text) el.textContent = ''; }, duration);
+}
+
 // ── Init ──────────────────────────────────────────────────
-document.getElementById('t-date').value = new Date().toISOString().slice(0,10);
-load();
-renderTrades();
-updateAll();
-updateProj();
+try {
+  document.getElementById('t-date').value = new Date().toISOString().slice(0,10);
+  load();
+  renderTrades();
+  updateAll();
+  updateProj();
+} catch(e) {
+  console.error('Initialisation error:', e);
+}
 
 // Register SW
 if('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.register('sw.js').catch(err => {
+    console.warn('Service-worker registration failed:', err);
+  });
 }
 </script>
 </body>
