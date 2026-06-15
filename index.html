@@ -423,6 +423,25 @@ let dailyMap = {};
 let eqPts = [INIT_CAP], eqLabels = ['0'];
 let eqChart, dlyChart, projChart;
 
+// ── Shared utilities ──────────────────────────────────────
+function todayStr()        { return new Date().toISOString().slice(0,10); }
+function getTodayPnL()     { return dailyMap[todayStr()]||0; }
+function getTodayCount()   { return trades.filter(t=>t.date===todayStr()).length; }
+function getTotalPnL()     { return capital - INIT_CAP; }
+function getConsecLosses() { let c=0; for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)c++;else break;} return c; }
+function getMaxDD()        { let peak=INIT_CAP,dd=0; eqPts.forEach(v=>{peak=Math.max(peak,v);dd=Math.max(dd,(peak-v)/INIT_CAP*100);}); return dd; }
+function fmtPnL(n)         { return (n>=0?'+':'')+'₹'+fmt(Math.abs(n)); }
+function getVal(id)        { return parseFloat(document.getElementById(id).value)||0; }
+function chartOpts(xOpts,yOpts) {
+  return {responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:Object.assign({grid:{color:'rgba(255,255,255,.04)'}},xOpts||{}),
+      y:Object.assign({grid:{color:'rgba(255,255,255,.04)'}},yOpts||{})
+    }
+  };
+}
+
 // ── Storage ───────────────────────────────────────────────
 function save() {
   try { localStorage.setItem('orb_trades', JSON.stringify(trades)); localStorage.setItem('orb_cap', capital); } catch(e){}
@@ -465,9 +484,9 @@ function costs(entry, exit, qty) {
 function addTrade() {
   const date  = document.getElementById('t-date').value;
   const dir   = document.getElementById('t-dir').value;
-  const entry = parseFloat(document.getElementById('t-entry').value);
-  const exit  = parseFloat(document.getElementById('t-exit').value);
-  const sl    = parseFloat(document.getElementById('t-sl').value);
+  const entry = getVal('t-entry');
+  const exit  = getVal('t-exit');
+  const sl    = getVal('t-sl');
   const lots  = parseInt(document.getElementById('t-lots').value)||1;
   const msg   = document.getElementById('trade-msg');
 
@@ -493,7 +512,7 @@ function addTrade() {
   renderTrades();
   updateAll();
   msg.style.color='var(--green)';
-  msg.textContent = (net>=0?'✓ +':'✓ ')+'₹'+Math.round(Math.abs(net)).toLocaleString()+' logged';
+  msg.textContent = '✓ '+fmtPnL(net)+' logged';
   setTimeout(()=>msg.textContent='',3000);
 }
 
@@ -519,7 +538,7 @@ function renderTrades() {
           <span class="trade-dir ${t.dir==='LONG'?'long-badge':'short-badge'}">${t.dir}</span>
           <span style="font-size:11px;color:var(--muted);font-family:var(--mono)">${t.date.slice(5)} · ${t.lots}L</span>
         </div>
-        <span class="trade-pnl ${t.netPnL>=0?'green':'red'}">${t.netPnL>=0?'+':''}₹${Math.round(Math.abs(t.netPnL)).toLocaleString()}</span>
+        <span class="trade-pnl ${t.netPnL>=0?'green':'red'}">${fmtPnL(t.netPnL)}</span>
       </div>
       <div class="trade-meta">
         <div class="trade-meta-item">Entry<br><span class="trade-meta-val">${t.entry.toFixed(0)}</span></div>
@@ -537,32 +556,24 @@ function updateAll() {
 }
 
 function updateMetrics() {
-  const totalPnL = capital - INIT_CAP;
-  const today = new Date().toISOString().slice(0,10);
-  const todayPnL = dailyMap[today]||0;
+  const totalPnL = getTotalPnL();
+  const todayPnL = getTodayPnL();
   const wins = trades.filter(t=>t.win).length;
   const wr = trades.length ? (wins/trades.length*100).toFixed(1)+'%' : '—';
   const avgRR = trades.length ? (trades.reduce((a,t)=>a+t.rr,0)/trades.length).toFixed(2)+'x' : '—';
 
-  set('m-today', (todayPnL>=0?'+':'')+'₹'+fmt(Math.abs(todayPnL)), todayPnL>=0?'green':'red');
+  set('m-today', fmtPnL(todayPnL), todayPnL>=0?'green':'red');
   document.getElementById('m-today-pct').textContent = (todayPnL/capital*100).toFixed(2)+'%';
-  set('m-total', (totalPnL>=0?'+':'')+'₹'+fmt(Math.abs(totalPnL)), totalPnL>=0?'green':'red');
+  set('m-total', fmtPnL(totalPnL), totalPnL>=0?'green':'red');
   document.getElementById('m-total-pct').textContent = (totalPnL/INIT_CAP*100).toFixed(2)+'% return';
   set('m-wr', wr, 'blue');
   document.getElementById('m-wl').textContent = wins+'W '+(trades.length-wins)+'L';
   document.getElementById('m-rr').textContent = avgRR;
 
-  const todayTrades = trades.filter(t=>t.date===today).length;
-  document.getElementById('r-tt').textContent = todayTrades;
+  document.getElementById('r-tt').textContent = getTodayCount();
   document.getElementById('r-daily').textContent = Math.abs(todayPnL/capital*100).toFixed(2)+'%';
-
-  let peak=INIT_CAP, maxDD=0;
-  eqPts.forEach(v=>{peak=Math.max(peak,v); maxDD=Math.max(maxDD,(peak-v)/INIT_CAP*100);});
-  document.getElementById('r-dd').textContent = maxDD.toFixed(2)+'%';
-
-  let cl=0;
-  for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)cl++;else break;}
-  document.getElementById('r-cl').textContent = cl;
+  document.getElementById('r-dd').textContent = getMaxDD().toFixed(2)+'%';
+  document.getElementById('r-cl').textContent = getConsecLosses();
 }
 
 function set(id, val, cls) {
@@ -586,16 +597,12 @@ function updateCharts() {
       data:eqPts, borderColor:'#4f8ef7', borderWidth:1.5,
       pointRadius:0, tension:.4, fill:false
     }]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false}},
-      scales:{
-        x:{ticks:{maxTicksLimit:5,maxRotation:0},grid:{color:'rgba(255,255,255,.04)'}},
-        y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k', maxTicksLimit:4},grid:{color:'rgba(255,255,255,.04)'}}
-      }
-    }
+    options:chartOpts(
+      {ticks:{maxTicksLimit:5,maxRotation:0}},
+      {ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k', maxTicksLimit:4}}
+    )
   });
-  const totalPnL = capital - INIT_CAP;
-  document.getElementById('eq-badge').textContent = (totalPnL>=0?'+':'')+'₹'+fmt(Math.abs(totalPnL));
+  document.getElementById('eq-badge').textContent = fmtPnL(getTotalPnL());
 
   const days = Object.keys(dailyMap).sort().slice(-10);
   const vals = days.map(d=>Math.round(dailyMap[d]));
@@ -607,22 +614,18 @@ function updateCharts() {
       backgroundColor:vals.map(v=>v>=0?'rgba(0,229,160,.6)':'rgba(255,77,106,.6)'),
       borderRadius:3, borderSkipped:false
     }]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false}},
-      scales:{
-        x:{ticks:{maxRotation:45},grid:{color:'rgba(255,255,255,.04)'}},
-        y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(1)+'k', maxTicksLimit:4},grid:{color:'rgba(255,255,255,.04)'}}
-      }
-    }
+    options:chartOpts(
+      {ticks:{maxRotation:45}},
+      {ticks:{callback:v=>'₹'+(v/1000).toFixed(1)+'k', maxTicksLimit:4}}
+    )
   });
 }
 
 // ── Kill Switch ───────────────────────────────────────────
 function updateKS() {
-  const today = new Date().toISOString().slice(0,10);
-  const todayPnL = dailyMap[today]||0;
-  const todayTrades = trades.filter(t=>t.date===today).length;
-  let cl=0; for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)cl++;else break;}
+  const todayPnL = getTodayPnL();
+  const todayTrades = getTodayCount();
+  const cl = getConsecLosses();
 
   const checks = [
     {l:'Daily loss < 2.5%',  ok: todayPnL >= -(capital*0.025), v: (todayPnL/capital*100).toFixed(2)+'%'},
@@ -649,12 +652,10 @@ function updateStreak() {
 
 // ── Gauges ────────────────────────────────────────────────
 function updateGauges() {
-  const today = new Date().toISOString().slice(0,10);
-  const todayPnL = dailyMap[today]||0;
-  let peak=INIT_CAP, maxDD=0;
-  eqPts.forEach(v=>{peak=Math.max(peak,v); maxDD=Math.max(maxDD,(peak-v)/INIT_CAP*100);});
-  let cl=0; for(let i=trades.length-1;i>=0;i--){if(!trades[i].win)cl++;else break;}
-  const tt = trades.filter(t=>t.date===today).length;
+  const todayPnL = getTodayPnL();
+  const maxDD = getMaxDD();
+  const cl = getConsecLosses();
+  const tt = getTodayCount();
 
   const gs = [
     {l:'Daily loss', v:Math.abs(todayPnL/capital*100), max:3, u:'%'},
@@ -677,10 +678,10 @@ function updateGauges() {
 
 // ── Position Sizer ────────────────────────────────────────
 function calcSize() {
-  const cap   = parseFloat(document.getElementById('ps-cap').value)||200000;
-  const entry = parseFloat(document.getElementById('ps-entry').value)||0;
-  const sl    = parseFloat(document.getElementById('ps-sl').value)||0;
-  const vix   = parseFloat(document.getElementById('ps-vix').value)||15;
+  const cap   = getVal('ps-cap')||200000;
+  const entry = getVal('ps-entry');
+  const sl    = getVal('ps-sl');
+  const vix   = getVal('ps-vix')||15;
   document.getElementById('ps-vix-val').textContent = vix.toFixed(1);
   if(!entry||!sl) return;
 
@@ -712,8 +713,8 @@ function updateGoalBar() {
 
 // ── Projection ────────────────────────────────────────────
 function updateProj() {
-  const ret = parseFloat(document.getElementById('proj-ret').value)||2.5;
-  const sip = parseFloat(document.getElementById('proj-sip').value)||80000;
+  const ret = getVal('proj-ret')||2.5;
+  const sip = getVal('proj-sip')||80000;
   document.getElementById('proj-label').textContent = ret.toFixed(1)+'% / mo';
   document.getElementById('proj-sip-val').textContent = '₹'+(sip/1000).toFixed(0)+'k';
 
@@ -732,13 +733,10 @@ function updateProj() {
       {data:vals, borderColor:'#4f8ef7', borderWidth:1.5, pointRadius:0, tension:.4, fill:false, label:'Capital'},
       {data:labels.map(()=>GOAL), borderColor:'#ff4d6a', borderWidth:1, borderDash:[5,4], pointRadius:0, label:'Goal'}
     ]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false}},
-      scales:{
-        x:{ticks:{maxTicksLimit:7,maxRotation:0},grid:{color:'rgba(255,255,255,.04)'}},
-        y:{ticks:{callback:v=>'₹'+(v/100000).toFixed(0)+'L', maxTicksLimit:5},grid:{color:'rgba(255,255,255,.04)'}}
-      }
-    }
+    options:chartOpts(
+      {ticks:{maxTicksLimit:7,maxRotation:0}},
+      {ticks:{callback:v=>'₹'+(v/100000).toFixed(0)+'L', maxTicksLimit:5}}
+    )
   });
 
   const sipMonths=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -751,7 +749,7 @@ function updateProj() {
 }
 
 // ── Init ──────────────────────────────────────────────────
-document.getElementById('t-date').value = new Date().toISOString().slice(0,10);
+document.getElementById('t-date').value = todayStr();
 load();
 renderTrades();
 updateAll();
